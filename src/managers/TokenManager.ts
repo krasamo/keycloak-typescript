@@ -241,16 +241,27 @@ export default class TokenManager extends ITokenManager {
       refreshInterval = Math.max(refreshInterval, minimumIntervalSeconds);
 
       this.refreshIntervalId = setInterval(() => {
-        this.refreshAccessToken();
+        this.runScheduledRefresh();
       }, refreshInterval * 1000);
     } else {
       // Token too short to schedule safely - attempt immediate refresh
       // This will likely trigger re-authentication
       setTimeout(() => {
         if (!this.isRefreshing) {
-          this.refreshAccessToken();
+          this.runScheduledRefresh();
         }
       }, 1000);
+    }
+  };
+
+  // Timer callbacks drop the returned promise, so a failed refresh here would
+  // be an unhandled rejection that terminates the host process (#41).
+  protected runScheduledRefresh = async (): Promise<void> => {
+    try {
+      await this.refreshAccessToken();
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('Scheduled token refresh failed:', error);
     }
   };
 
